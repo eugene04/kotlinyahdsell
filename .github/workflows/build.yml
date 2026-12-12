@@ -19,7 +19,7 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: yahdsell_test
         ports: ["5432:5432"]
         options: >-
@@ -36,7 +36,6 @@ jobs:
         env:
           DATABASE_URL: postgresql://localhost:5432/yahdsell_test
           DATABASE_USER: postgres
-          DATABASE_PASSWORD: postgres
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :shared:test test
