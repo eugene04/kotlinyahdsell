@@ -1,0 +1,10 @@
+.git
+.gradle
+.idea
+**/build
+**/.gradle
+app
+gradle
+*.apk
+local.properties
+media
