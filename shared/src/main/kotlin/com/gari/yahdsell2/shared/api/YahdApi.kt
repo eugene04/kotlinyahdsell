@@ -33,7 +33,7 @@ interface TokenStore {
 class InMemoryTokenStore(override var token: String? = null) : TokenStore
 
 /** A request the server refused. [status] is the HTTP status code (0 when offline). */
-class ApiException(val status: Int, message: String) : Exception(message) {
+class ApiException(val status: Int, message: String, cause: Throwable? = null) : Exception(message, cause) {
     val isUnauthorized: Boolean get() = status == 401
 }
 
@@ -86,7 +86,7 @@ class YahdApi(
         } catch (e: ApiException) {
             throw e
         } catch (e: Exception) {
-            throw ApiException(0, "Can't reach YahdSell right now. Check your connection and try again.")
+            throw ApiException(0, "Can't reach YahdSell right now. Check your connection and try again.", e)
         }
         if (!response.status.isSuccess()) {
             val text = runCatching { response.bodyAsText() }.getOrDefault("")
@@ -213,7 +213,7 @@ class YahdApi(
                 }
             ) { tokenStore.token?.let { bearerAuth(it) } }
         } catch (e: Exception) {
-            throw ApiException(0, "Upload failed. Check your connection and try again.")
+            throw ApiException(0, "Upload failed. Check your connection and try again.", e)
         }
         if (!response.status.isSuccess()) {
             val text = runCatching { response.bodyAsText() }.getOrDefault("")

@@ -58,7 +58,11 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
-    // Tests need a Postgres database; see README ("Run the server on your PC").
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+    // Tests need a Postgres database; see README ("Run the server on your own computer").
     environment("DATABASE_URL", System.getenv("TEST_DATABASE_URL") ?: "jdbc:postgresql://localhost:5432/yahdsell_test")
     environment("DATABASE_USER", System.getenv("TEST_DATABASE_USER") ?: "postgres")
     environment("DATABASE_PASSWORD", System.getenv("TEST_DATABASE_PASSWORD") ?: "postgres")

@@ -34,8 +34,8 @@ jobs:
       - name: Test server
         working-directory: server
         env:
-          DATABASE_URL: postgresql://localhost:5432/yahdsell_test
-          DATABASE_USER: postgres
+          TEST_DATABASE_URL: jdbc:postgresql://localhost:5432/yahdsell_test
+          TEST_DATABASE_USER: postgres
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :shared:test test

@@ -83,12 +83,12 @@ ADMIN_EMAILS=you@example.com \
 
 Photos are saved in `server/media/` when Supabase isn't set.
 
-Tests need their own empty PostgreSQL database, because they wipe it each time. Never point them at a real one:
+Tests need their own empty PostgreSQL database called `yahdsell_test` (user `postgres`), because they wipe it each time. Never point them at a real one. To use another database, set `TEST_DATABASE_URL`, `TEST_DATABASE_USER` and `TEST_DATABASE_PASSWORD`.
 
 ```
 createdb yahdsell_test
 cd server
-DATABASE_URL=postgresql://localhost:5432/yahdsell_test ./gradlew :shared:test test
+./gradlew :shared:test test
 ```
 
 ## Housekeeping on the old Firebase project
