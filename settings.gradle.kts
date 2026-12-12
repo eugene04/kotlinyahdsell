@@ -2,7 +2,9 @@
 
 pluginManagement {
     repositories {
-        google()
+        // Dagger and Hilt live on Maven Central only; skipping Google's repository for them
+        // avoids a failed lookup there stopping the build.
+        google { content { excludeGroupByRegex("com\\.google\\.dagger.*") } }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -11,7 +13,7 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
+        google { content { excludeGroupByRegex("com\\.google\\.dagger.*") } }
         mavenCentral()
     }
 }
