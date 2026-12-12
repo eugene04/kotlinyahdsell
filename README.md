@@ -66,6 +66,10 @@ The server creates its tables and a public `media` bucket by itself on first sta
 2. Keep `app/google-services.json` from your Firebase project if you want push notifications.
 3. Open the project in Android Studio and run the `app` configuration.
 
+### Install on a phone without Android Studio
+
+Every push to `master` or `free-backend-rebuild` builds the app on GitHub and publishes it on the repository's **Releases** page as **Latest app build**. Open that page on your phone, tap `YahdSell.apk` and allow the install. Set the `API_BASE_URL` repository variable (Settings > Secrets and variables > Actions > Variables) to your server address first, so the published app talks to your server. If an older build is installed, uninstall it first, because each build is signed with a new test key.
+
 The first account whose email is in `ADMIN_EMAILS` gets the Admin screen under Profile.
 
 ## Run the server on your own computer

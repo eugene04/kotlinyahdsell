@@ -63,3 +63,31 @@ jobs:
         with:
           name: yahdsell-app
           path: app/build/outputs/apk/debug/app-debug.apk
+
+  # Publishes the newest app file as a public download on the repository's Releases page,
+  # under the "Latest app build" release. Runs only for pushes to master or free-backend-rebuild.
+  publish:
+    needs: [android]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/free-backend-rebuild')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-app
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: yahdsell-app
+      - name: Publish app file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mv app-debug.apk YahdSell.apk
+          gh release delete app-latest --cleanup-tag --yes || true
+          gh release create app-latest YahdSell.apk \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Latest app build" \
+            --notes "The newest YahdSell app, built from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Open this page on your phone, tap YahdSell.apk and allow the install. If an older build is installed, uninstall it first."
