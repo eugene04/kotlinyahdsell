@@ -10,7 +10,8 @@ import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.forms.formData
-import io.ktor.client.request.forms.submitFormWithBinaryData
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.post
 import io.ktor.client.request.parameter
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
@@ -21,7 +22,13 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.readRemaining
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.io.readByteArray
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
@@ -202,16 +209,27 @@ class YahdApi(
     /** Uploads a photo or video and returns its public web address. [kind] is "image" or "video". */
     suspend fun upload(bytes: ByteArray, fileName: String, contentType: String, kind: String): String {
         val response = try {
-            http.submitFormWithBinaryData(
-                url = "uploads",
-                formData = formData {
-                    append("kind", kind)
-                    append("file", bytes, Headers.build {
-                        append(HttpHeaders.ContentType, contentType)
-                        append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
-                    })
+            val form = MultiPartFormDataContent(formData {
+                append("kind", kind)
+                append("file", bytes, Headers.build {
+                    append(HttpHeaders.ContentType, contentType)
+                    append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
+                })
+            })
+            // Sent as one finished block with a known length rather than streamed, so the
+            // server always gets the whole upload and a rejected file can't cut the stream.
+            val body = coroutineScope {
+                val channel = ByteChannel()
+                launch {
+                    form.writeTo(channel)
+                    channel.flushAndClose()
                 }
-            ) { tokenStore.token?.let { bearerAuth(it) } }
+                channel.readRemaining().readByteArray()
+            }
+            http.post("uploads") {
+                tokenStore.token?.let { bearerAuth(it) }
+                setBody(ByteArrayContent(body, form.contentType))
+            }
         } catch (e: Exception) {
             throw ApiException(0, "Upload failed. Check your connection and try again.", e)
         }
