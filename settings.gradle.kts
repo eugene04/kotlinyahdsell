@@ -18,4 +18,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "yahdsell"
 include(":app")
-
+// Models and API client shared with the server (see server/).
+include(":shared")

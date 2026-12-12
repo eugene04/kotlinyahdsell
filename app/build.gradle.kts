@@ -1,141 +1,108 @@
 import java.util.Properties
 
-@Suppress("DSL_SCOPE_VIOLATION") // Suppress false positive for libs
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.google.services)
-    id("kotlin-parcelize")
 }
 
-// Load Stripe key from local.properties
-val localProperties = Properties()
-val localPropertiesFile = rootProject.file("local.properties")
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.inputStream().use { localProperties.load(it) }
+// The server address comes from local.properties (API_BASE_URL=https://your-server.onrender.com/).
+// Without it, debug builds talk to a server running on your computer (10.0.2.2 is the computer, seen from the emulator).
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
 }
-
-val stripeKey: String = localProperties["STRIPE_PUBLISHABLE_KEY"]?.toString()
-    ?: throw GradleException("Missing STRIPE_PUBLISHABLE_KEY in local.properties")
+val apiBaseUrl: String = (localProperties.getProperty("API_BASE_URL")
+    ?: providers.gradleProperty("API_BASE_URL").orNull
+    ?: "http://10.0.2.2:8080/").let { if (it.endsWith("/")) it else "$it/" }
 
 android {
     namespace = "com.gari.yahdsell2"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.gari.yahdsell2"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        vectorDrawables {
-            useSupportLibrary = true
-        }
-
-        buildConfigField("String", "STRIPE_PUBLISHABLE_KEY", "\"$stripeKey\"")
+        targetSdk = 35
+        versionCode = 2
+        versionName = "2.0"
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            // Shrinking is off so the networking and JSON code can't be stripped by mistake.
+            isMinifyEnabled = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
-
+    kotlinOptions {
+        jvmTarget = "17"
+    }
     buildFeatures {
         compose = true
         buildConfig = true
     }
-
-    composeOptions {
-        kotlinCompilerExtensionVersion = libs.versions.composeCompiler.get()
-    }
-
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/INDEX.LIST",
+                "/META-INF/io.netty.versions.properties",
+                "/META-INF/DEPENDENCIES"
+            )
         }
     }
 }
 
 dependencies {
-    // Core & AndroidX
-    implementation(libs.androidxCoreKtx)
-    implementation(libs.androidxLifecycleRuntimeKtx)
-    implementation(libs.androidxActivityCompose)
-    implementation(libs.androidxNavigationCompose)
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation(project(":shared"))
 
-    // Compose (using BOM)
-    implementation(platform(libs.androidxComposeBom))
-    implementation(libs.composeUi)
-    implementation(libs.composeUiGraphics)
-    implementation(libs.composeUiToolingPreview)
-    implementation(libs.composeMaterial3)
-    implementation(libs.composeMaterialIconsExtended)
-    androidTestImplementation(platform(libs.androidxComposeBom))
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.browser)
+    implementation(libs.androidx.exifinterface)
 
-    // Firebase (using BOM)
-    implementation(platform(libs.firebaseBom))
-    implementation(libs.firebaseAuth)
-    implementation(libs.firebaseFirestore)
-    implementation(libs.firebaseStorage)
-    implementation(libs.firebaseFunctions)
-    implementation(libs.firebaseAppcheck)
-    implementation(libs.firebaseMessaging)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons.extended)
+    debugImplementation(libs.compose.ui.tooling)
 
-    // Hilt
-    implementation(libs.hiltAndroid)
-    ksp(libs.hiltCompiler)
-    implementation(libs.hiltNavigationCompose)
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.hilt.navigation.compose)
 
-    // Google Services (Maps & Location)
-    implementation(libs.googlePlayServicesLocation)
-    implementation(libs.googlePlayServicesMaps)
-    implementation(libs.googleMapsCompose)
-    implementation(libs.googleMapsComposeUtils)
+    implementation(libs.coil.compose)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
 
-    // Stripe
-    implementation(libs.stripeAndroid)
+    // Free: device location, on-device image labels, open-source maps (no API key).
+    implementation(libs.play.services.location)
+    implementation(libs.mlkit.image.labeling)
+    implementation(libs.maplibre.android)
 
-    // Coroutines
-    implementation(libs.kotlinxCoroutinesAndroid)
-    implementation(libs.kotlinxCoroutinesPlayServices)
+    // Push notifications only (free on Firebase's no-cost Spark plan).
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
-    // Media & UI
-    implementation(libs.coilCompose)
-    implementation(libs.media3Ui)
-    implementation(libs.media3Exoplayer)
-    implementation("androidx.media3:media3-session:1.3.1") // For video player lifecycle
-    implementation(libs.accompanistSwiperefresh)
-    implementation(libs.gson)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.play.services)
 
-
-    // Testing
     testImplementation(libs.junit)
-    androidTestImplementation(libs.androidxTestExtJunit)
-    androidTestImplementation(libs.androidxEspressoCore)
-    androidTestImplementation(libs.androidxUiTestJunit4)
-    debugImplementation(libs.composeUiTooling)
-    debugImplementation(libs.androidxUiTestManifest)
 }
-
-// Set JVM target for Kotlin compilation
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    kotlinOptions {
-        jvmTarget = "1.8"
-    }
-}
-
