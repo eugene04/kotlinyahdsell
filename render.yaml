@@ -1,0 +1,23 @@
+# Render Blueprint for the YahdSell server (free plan).
+# In Render: New > Blueprint, pick this repository, then fill in the values marked sync: false.
+services:
+  - type: web
+    name: yahdsell-server
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: CURRENCY
+        value: USD

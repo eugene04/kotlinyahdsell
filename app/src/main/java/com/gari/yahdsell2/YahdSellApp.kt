@@ -1,36 +1,22 @@
 package com.gari.yahdsell2
 
 import android.app.Application
-import android.util.Log
-import com.google.firebase.FirebaseApp
-import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
-import com.stripe.android.PaymentConfiguration
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import dagger.hilt.android.HiltAndroidApp
-import com.gari.yahdsell2.BuildConfig
+import org.maplibre.android.MapLibre
 
 @HiltAndroidApp
 class YahdSellApp : Application() {
-
     override fun onCreate() {
         super.onCreate()
-
-        // Initialize Firebase
-        FirebaseApp.initializeApp(this)
-
-        // Initialize Firebase App Check to protect backend resources
-        val firebaseAppCheck = FirebaseAppCheck.getInstance()
-        firebaseAppCheck.installAppCheckProviderFactory(
-            PlayIntegrityAppCheckProviderFactory.getInstance()
-        )
-
-        // Stripe initialization
-        PaymentConfiguration.init(
-            applicationContext,
-            BuildConfig.STRIPE_PUBLISHABLE_KEY
-        )
-
-        Log.d("AppSetup", "YahdSellApp Hilt application initialized with App Check.")
+        // Open-source maps: no API key and no account needed.
+        MapLibre.getInstance(this)
+        val channel = NotificationChannel(
+            getString(R.string.default_notification_channel_id),
+            "YahdSell updates",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply { description = "Messages, offers, bids and listing updates" }
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 }
-
