@@ -115,6 +115,30 @@ class BrowseViewModel @Inject constructor(
         load()
     }
 
+    private var seenOnce = false
+
+    /**
+     * Called each time the screen comes back into view, e.g. after listing an item
+     * and pressing back. The list was loaded when the screen was first opened, so
+     * without this a new listing only appeared after restarting the app.
+     */
+    fun onScreenShown() {
+        if (!seenOnce) { seenOnce = true; return }
+        if (_state.value.loading) return
+        reloadQuietly()
+    }
+
+    /** Fetches the first page again without the full-screen spinner, keeping the current list on screen. */
+    private fun reloadQuietly() {
+        loadJob?.cancel()
+        loadJob = launchSafely(onError = {}) {
+            val page = api.products(query(_state.value, 1))
+            _state.update {
+                it.copy(items = page.items, total = page.total, page = 1, categoryCounts = page.facets["category"].orEmpty(), error = null)
+            }
+        }
+    }
+
     fun load() {
         loadJob?.cancel()
         _state.update { it.copy(loading = !it.refreshing, error = null, page = 1) }
