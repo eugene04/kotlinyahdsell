@@ -1,5 +1,11 @@
 # Builds the Android app and tests the server on every push.
-# The installable app file (app-debug.apk) is attached to each run under "Artifacts".
+# The installable app file (app-release.apk) is attached to each run under "Artifacts".
+# Release builds are signed with the key in these repository secrets
+# (Settings > Secrets and variables > Actions > Secrets), so each new build installs over the last:
+#   YAHDSELL_KEYSTORE_BASE64  the keystore file, base64-encoded
+#   YAHDSELL_KEYSTORE_PASSWORD
+#   YAHDSELL_KEY_ALIAS
+# Without them the app is signed with a throwaway key, and must be uninstalled before each update.
 # To point the app at your server, add a repository variable named API_BASE_URL
 # (Settings > Secrets and variables > Actions > Variables), e.g. https://your-service.onrender.com/
 name: Build
@@ -49,20 +55,37 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Set up signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.YAHDSELL_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/yahdsell.keystore"
+            echo "YAHDSELL_KEYSTORE_FILE=$RUNNER_TEMP/yahdsell.keystore" >> "$GITHUB_ENV"
+            echo "Signing with the YahdSell release key."
+          else
+            echo "::warning::No signing key in secrets; the app is signed with a throwaway key."
+          fi
       - name: Build app
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL }}
+          YAHDSELL_KEYSTORE_PASSWORD: ${{ secrets.YAHDSELL_KEYSTORE_PASSWORD }}
+          YAHDSELL_KEY_ALIAS: ${{ secrets.YAHDSELL_KEY_ALIAS }}
         run: |
           chmod +x gradlew
           if [ -n "$API_BASE_URL" ]; then
-            ./gradlew --no-daemon --stacktrace :app:assembleDebug -PAPI_BASE_URL="$API_BASE_URL"
+            ./gradlew --no-daemon --stacktrace :app:assembleRelease -PAPI_BASE_URL="$API_BASE_URL"
           else
-            ./gradlew --no-daemon --stacktrace :app:assembleDebug
+            ./gradlew --no-daemon --stacktrace :app:assembleRelease
           fi
+          ls -l app/build/outputs/apk/release/
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/yahdsell.keystore"
       - uses: actions/upload-artifact@v4
         with:
           name: yahdsell-app
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/release/app-release.apk
 
   # Publishes the newest app file as a public download on the repository's Releases page,
   # under the "Latest app build" release. Runs only for pushes to master or free-backend-rebuild.
@@ -84,10 +107,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          mv app-debug.apk YahdSell.apk
+          mv app-release.apk YahdSell.apk
           gh release delete app-latest --cleanup-tag --yes || true
           gh release create app-latest YahdSell.apk \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "Latest app build" \
-            --notes "The newest YahdSell app, built from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Open this page on your phone, tap YahdSell.apk and allow the install. If an older build is installed, uninstall it first."
+            --notes "The newest YahdSell app, built from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Open this page on your phone, tap YahdSell.apk and allow the install. Builds signed with the YahdSell release key install over each other; if the app refuses to update, uninstall the old one first."

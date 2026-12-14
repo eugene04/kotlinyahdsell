@@ -17,3 +17,8 @@ local.properties
 # Server
 **/build/
 media/
+
+# Release signing key: never commit it.
+signing/
+*.keystore
+*.jks

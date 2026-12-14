@@ -24,7 +24,9 @@ class MediaUploader @Inject constructor(
 ) {
     /** [kind] is "image", "avatar" or "chat". Returns the photo's web address. */
     suspend fun uploadImage(uri: Uri, kind: String = "image"): String {
-        val bytes = withContext(Dispatchers.IO) { compress(uri) }
+        // Profile pictures are only ever shown small, so they get a smaller size limit.
+        val maxSide = if (kind == "avatar") MAX_AVATAR_SIDE else MAX_SIDE
+        val bytes = withContext(Dispatchers.IO) { compress(uri, maxSide) }
         return api.upload(bytes, "photo.jpg", "image/jpeg", kind)
     }
 
@@ -46,14 +48,14 @@ class MediaUploader @Inject constructor(
             if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
         }
 
-    private fun compress(uri: Uri): ByteArray {
+    private fun compress(uri: Uri, maxSide: Int): ByteArray {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw ApiException(0, "That photo couldn't be opened.")
 
         var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
         val decoded = resolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: throw ApiException(0, "That photo couldn't be opened.")
@@ -67,7 +69,7 @@ class MediaUploader @Inject constructor(
             }
         } ?: 0f
 
-        val scale = minOf(1f, MAX_SIDE.toFloat() / maxOf(decoded.width, decoded.height))
+        val scale = minOf(1f, maxSide.toFloat() / maxOf(decoded.width, decoded.height))
         val matrix = Matrix().apply {
             if (scale < 1f) postScale(scale, scale)
             if (rotation != 0f) postRotate(rotation)
@@ -84,6 +86,7 @@ class MediaUploader @Inject constructor(
 
     companion object {
         private const val MAX_SIDE = 1600
+        private const val MAX_AVATAR_SIDE = 512
         private const val MAX_VIDEO = 25L * 1024 * 1024
     }
 }

@@ -19,6 +19,18 @@ val apiBaseUrl: String = (localProperties.getProperty("API_BASE_URL")
     ?: providers.gradleProperty("API_BASE_URL").orNull
     ?: "http://10.0.2.2:8080/").let { if (it.endsWith("/")) it else "$it/" }
 
+// Release signing key. Every release build is signed with this one key, so a new
+// version installs over the old one (and it can be the upload key for Google Play).
+// On GitHub the values come from repository secrets (see .github/workflows/build.yml);
+// on your own computer put the same names in local.properties. Without them, release
+// builds fall back to the debug key, which differs between computers.
+fun signingValue(name: String): String? =
+    System.getenv(name)?.takeIf { it.isNotBlank() } ?: localProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+val releaseKeystore = signingValue("YAHDSELL_KEYSTORE_FILE")?.let { rootProject.file(it) }?.takeIf { it.isFile }
+
+// GitHub numbers its runs, so each published build gets a higher version than the last.
+val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+
 android {
     namespace = "com.gari.yahdsell2"
     compileSdk = 35
@@ -27,16 +39,32 @@ android {
         applicationId = "com.gari.yahdsell2"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = if (ciRunNumber != null) 100 + ciRunNumber else 2
+        versionName = if (ciRunNumber != null) "2.0.$ciRunNumber" else "2.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = signingValue("YAHDSELL_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("YAHDSELL_KEY_ALIAS") ?: "yahdsell"
+                keyPassword = signingValue("YAHDSELL_KEY_PASSWORD") ?: signingValue("YAHDSELL_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // Shrinking is off so the networking and JSON code can't be stripped by mistake.
-            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Strip unused code and resources; proguard-rules.pro keeps what the app reads by name.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Phones use ARM chips. The x86 copies of the map and image-label libraries are
+            // only for emulators and roughly doubled the download, so release builds leave them out.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
 

@@ -68,7 +68,9 @@ The server creates its tables and a public `media` bucket by itself on first sta
 
 ### Install on a phone without Android Studio
 
-Every push to `master` or `free-backend-rebuild` builds the app on GitHub and publishes it on the repository's **Releases** page as **Latest app build**. Open that page on your phone, tap `YahdSell.apk` and allow the install. Set the `API_BASE_URL` repository variable (Settings > Secrets and variables > Actions > Variables) to your server address first, so the published app talks to your server. If an older build is installed, uninstall it first, because each build is signed with a new test key.
+Every push to `master` or `free-backend-rebuild` builds the app on GitHub and publishes it on the repository's **Releases** page as **Latest app build**. Open that page on your phone, tap `YahdSell.apk` and allow the install. The server address is set in `gradle.properties` (`API_BASE_URL`); a repository variable of the same name overrides it.
+
+The published app is a shrunk release build signed with one fixed key, so each new build installs over the last. The key lives in three repository secrets (Settings > Secrets and variables > Actions > Secrets): `YAHDSELL_KEYSTORE_BASE64` (the keystore file, base64-encoded), `YAHDSELL_KEYSTORE_PASSWORD` and `YAHDSELL_KEY_ALIAS`. Keep a private backup of the keystore: if it is lost, updates can no longer install over the app. Without the secrets, builds use a throwaway key and the old app must be uninstalled before each update.
 
 The first account whose email is in `ADMIN_EMAILS` gets the Admin screen under Profile.
 
