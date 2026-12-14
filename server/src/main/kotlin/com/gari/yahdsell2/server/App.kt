@@ -84,7 +84,12 @@ class App(
             val db = Db(config)
             db.migrate()
             val storage: MediaStorage = if (config.supabaseStorageEnabled) {
-                SupabaseStorage(config.supabaseUrl!!.trimEnd('/'), config.supabaseKey!!, config.supabaseBucket)
+                SupabaseStorage(config.supabaseUrl!!.trimEnd('/'), config.supabaseKey!!, config.supabaseBucket).also { supabase ->
+                    // Make the public "media" bucket if this is a new Supabase project.
+                    // A failure here is logged, not fatal: uploads try again when the bucket is missing.
+                    runCatching { kotlinx.coroutines.runBlocking { supabase.ensureBucket() } }
+                        .onFailure { log.warn("Could not check the storage bucket: {}", it.message) }
+                }
             } else {
                 LocalStorage(File(config.mediaDir), config.publicBaseUrl)
             }

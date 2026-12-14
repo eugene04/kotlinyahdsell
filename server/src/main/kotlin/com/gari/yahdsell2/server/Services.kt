@@ -85,11 +85,21 @@ class SupabaseStorage(private val url: String, private val key: String, private 
     }
 
     override suspend fun put(path: String, bytes: ByteArray, contentType: String): String {
-        val response = outboundHttp.post("$url/storage/v1/object/$bucket/$path") {
+        suspend fun send() = outboundHttp.post("$url/storage/v1/object/$bucket/$path") {
             auth()
             header("x-upsert", "false")
             header("cache-control", "max-age=31536000")
             setBody(io.ktor.http.content.ByteArrayContent(bytes, ContentType.parse(contentType)))
+        }
+        var response = send()
+        if (!response.status.isSuccess()) {
+            val text = response.bodyAsText()
+            // The bucket may have been deleted, or creating it at start-up failed: make it and try once more.
+            if (text.contains("Bucket not found", ignoreCase = true) || text.contains("NoSuchBucket")) {
+                log.warn("Storage bucket '{}' is missing; creating it.", bucket)
+                ensureBucket()
+                response = send()
+            }
         }
         if (!response.status.isSuccess()) {
             log.error("Upload to Supabase failed: {} {}", response.status, response.bodyAsText().take(300))
