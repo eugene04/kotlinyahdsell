@@ -6,6 +6,8 @@ pluginManagement {
         // avoids a failed lookup there stopping the build.
         google { content { excludeGroupByRegex("com\\.google\\.dagger.*") } }
         mavenCentral()
+        // Google's copy of Maven Central, used when Maven Central itself doesn't answer.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         gradlePluginPortal()
     }
 }
@@ -15,6 +17,7 @@ dependencyResolutionManagement {
     repositories {
         google { content { excludeGroupByRegex("com\\.google\\.dagger.*") } }
         mavenCentral()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
     }
 }
 
